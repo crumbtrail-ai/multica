@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -263,19 +264,15 @@ func TestCreateIssueAutoTitle_FallbackWhenDisabledOrUpstreamFails(t *testing.T) 
 		t.Fatalf("description not preserved verbatim on disabled LLM")
 	}
 
-	// Upstream 500 -> silent fallback, issue still created.
+	// Upstream 500 -> the caller is asked for a title.
 	errSrv := stubLLMCompletion(t, http.StatusInternalServerError, "")
 	testHandler.LLM = llm.New(llm.Config{APIKey: "k", BaseURL: errSrv.URL})
 	desc2 := "Second fallback scenario after upstream failure.\nMore context below."
-	var createdErr CreateIssueResponse
 	testutil.Call(t, testHandler.CreateIssue, newRequest(http.MethodPost, "/api/issues", map[string]any{
 		"title":       "",
 		"description": desc2,
 		"auto_title":  true,
-	})).Want(http.StatusCreated).JSON(&createdErr)
-	if createdErr.Title != "Second fallback scenario after upstream failure" {
-		t.Fatalf("upstream error fallback title = %q", createdErr.Title)
-	}
+	})).Want(http.StatusServiceUnavailable)
 }
 
 func TestCreateIssueAutoTitle_ShedsAtConcurrencyCeiling(t *testing.T) {
@@ -294,12 +291,12 @@ func TestCreateIssueAutoTitle_ShedsAtConcurrencyCeiling(t *testing.T) {
 		issueTitleRunning: counter,
 	}
 	desc := "A multi-line description that would normally hit the LLM.\nLine 2."
-	title, outDesc := h.resolveAutoIssueTitle(context.Background(), &desc, nil, false)
+	_, outDesc, err := h.resolveAutoIssueTitle(context.Background(), &desc, nil, false)
 	if calls.Load() != 0 {
 		t.Fatalf("expected 0 upstream calls when concurrency ceiling reached, got %d", calls.Load())
 	}
-	if title != "A multi-line description that would normally hit the LLM" {
-		t.Fatalf("fallback title = %q", title)
+	if !errors.Is(err, errIssueTitleUnavailable) {
+		t.Fatalf("err = %v, want errIssueTitleUnavailable", err)
 	}
 	if outDesc == nil || *outDesc != desc {
 		t.Fatalf("description not preserved on shed fallback")
