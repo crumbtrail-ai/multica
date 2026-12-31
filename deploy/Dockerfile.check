@@ -1,0 +1,2 @@
+# For checks: the image that is released already, so that nothing has to be built twice.
+FROM multica:live

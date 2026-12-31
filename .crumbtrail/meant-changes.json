@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "meant": [
+    {
+      "because": "Documents keep every save as a version, so a conflict protects nothing. Reviewed, safe to merge.",
+      "at": {
+        "PATCH /api/docs/*": ["status 409 to 200", "error", "code", "resource_type", "resource_id", "expected_revision", "actual_revision", "content", "title", "revision", "version_count", "doc.content", "doc.revision", "doc.title", "row added to doc_version"],
+        "GET /api/docs/*": ["content", "revision", "version_count"]
+      }
+    }
+  ]
+}

@@ -35,7 +35,7 @@ func TestDocSnapshotsConflictRestoreAndIsolation(t *testing.T) {
 		t.Fatalf("each save must append: %+v", updated)
 	}
 	var conflict map[string]any
-	testutil.Call(t, testHandler.UpdateDoc, patch(map[string]any{"base_revision": 1, "content": "Stale"})).Want(http.StatusConflict).JSON(&conflict)
+	testutil.Call(t, testHandler.UpdateDoc, patch(map[string]any{"base_revision": 1, "action": "restore", "action_ref": 1})).Want(http.StatusConflict).JSON(&conflict)
 	if conflict["code"] != "revision_conflict" {
 		t.Fatalf("unexpected conflict: %v", conflict)
 	}
