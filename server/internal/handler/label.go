@@ -45,18 +45,19 @@ func labelToResponse(l db.IssueLabel) LabelResponse {
 	}
 }
 
-func labelListRowToResponse(l db.ListLabelsRow) LabelResponse {
-	return LabelResponse{
-		ID:           uuidToString(l.ID),
-		WorkspaceID:  uuidToString(l.WorkspaceID),
+func listedLabelToResponse(l db.ListLabelsRow) LabelResponse {
+	resp := labelToResponse(db.IssueLabel{
+		ID:           l.ID,
+		WorkspaceID:  l.WorkspaceID,
 		ResourceType: l.ResourceType,
 		Name:         l.Name,
 		Description:  l.Description,
 		Color:        l.Color,
-		UsageCount:   l.UsageCount,
-		CreatedAt:    timestampToString(l.CreatedAt),
-		UpdatedAt:    timestampToString(l.UpdatedAt),
-	}
+		CreatedAt:    l.CreatedAt,
+		UpdatedAt:    l.UpdatedAt,
+	})
+	resp.UsageCount = l.UsageCount
+	return resp
 }
 
 func labelsToResponse(list []db.IssueLabel) []LabelResponse {
@@ -156,9 +157,9 @@ func (h *Handler) ListLabels(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to list labels")
 		return
 	}
-	resp := make([]LabelResponse, len(labels))
-	for i, label := range labels {
-		resp[i] = labelListRowToResponse(label)
+	resp := make([]LabelResponse, 0, len(labels))
+	for _, label := range labels {
+		resp = append(resp, listedLabelToResponse(label))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"labels": resp, "total": len(resp)})
 }

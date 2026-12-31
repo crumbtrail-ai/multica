@@ -419,29 +419,35 @@ func (q *Queries) GetLabel(ctx context.Context, arg GetLabelParams) (IssueLabel,
 }
 
 const listLabels = `-- name: ListLabels :many
-SELECT l.id, l.workspace_id, l.name, l.color, l.created_at, l.updated_at, l.resource_type, l.description,
-    CASE l.resource_type
-        -- MUL-8472: issues in private projects the caller cannot see are not counted.
-        WHEN 'issue' THEN (SELECT COUNT(*) FROM issue_to_label x WHERE x.label_id = l.id
-            AND ($1::uuid[] IS NULL OR NOT EXISTS (
-                SELECT 1 FROM issue hidden_issue
-                WHERE hidden_issue.id = x.issue_id
-                  AND COALESCE(hidden_issue.project_id, '00000000-0000-0000-0000-000000000000'::uuid) = ANY($1::uuid[])
-            )))
-        WHEN 'agent' THEN (SELECT COUNT(*) FROM agent_to_label x WHERE x.label_id = l.id)
-        WHEN 'skill' THEN (SELECT COUNT(*) FROM skill_to_label x WHERE x.label_id = l.id)
-        ELSE 0
-    END::bigint AS usage_count
+WITH uses AS (
+    -- MUL-8472: issues in private projects the caller cannot see are not counted.
+    SELECT x.label_id, COUNT(*) AS n
+    FROM issue_to_label x
+    JOIN issue_label own ON own.id = x.label_id AND own.workspace_id = $1::uuid
+    LEFT JOIN issue i ON i.id = x.issue_id
+    WHERE $2::text = 'issue'
+      AND ($3::uuid[] IS NULL
+           OR NOT (COALESCE(i.project_id, '00000000-0000-0000-0000-000000000000'::uuid) = ANY($3::uuid[])))
+    GROUP BY x.label_id
+    UNION ALL
+    SELECT x.label_id, COUNT(*) FROM agent_to_label x
+    WHERE $2::text = 'agent' GROUP BY x.label_id
+    UNION ALL
+    SELECT x.label_id, COUNT(*) FROM skill_to_label x
+    WHERE $2::text = 'skill' GROUP BY x.label_id
+)
+SELECT l.id, l.workspace_id, l.name, l.color, l.created_at, l.updated_at, l.resource_type, l.description, COALESCE(uses.n, 0)::bigint AS usage_count
 FROM issue_label l
-WHERE l.workspace_id = $2::uuid
-  AND l.resource_type = $3::text
-ORDER BY LOWER(name) ASC
+LEFT JOIN uses ON uses.label_id = l.id
+WHERE l.workspace_id = $1::uuid
+  AND l.resource_type = $2::text
+ORDER BY LOWER(l.name) ASC
 `
 
 type ListLabelsParams struct {
-	HiddenProjectIds []pgtype.UUID `json:"hidden_project_ids"`
 	WorkspaceID      pgtype.UUID   `json:"workspace_id"`
 	ResourceType     string        `json:"resource_type"`
+	HiddenProjectIds []pgtype.UUID `json:"hidden_project_ids"`
 }
 
 type ListLabelsRow struct {
@@ -456,8 +462,10 @@ type ListLabelsRow struct {
 	UsageCount   int64              `json:"usage_count"`
 }
 
+// The uses are counted once per label in one pass and joined, instead of once
+// per row of the result.
 func (q *Queries) ListLabels(ctx context.Context, arg ListLabelsParams) ([]ListLabelsRow, error) {
-	rows, err := q.db.Query(ctx, listLabels, arg.HiddenProjectIds, arg.WorkspaceID, arg.ResourceType)
+	rows, err := q.db.Query(ctx, listLabels, arg.WorkspaceID, arg.ResourceType, arg.HiddenProjectIds)
 	if err != nil {
 		return nil, err
 	}

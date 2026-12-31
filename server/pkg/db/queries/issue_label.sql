@@ -1,21 +1,29 @@
 -- name: ListLabels :many
-SELECT l.*,
-    CASE l.resource_type
-        -- MUL-8472: issues in private projects the caller cannot see are not counted.
-        WHEN 'issue' THEN (SELECT COUNT(*) FROM issue_to_label x WHERE x.label_id = l.id
-            AND (sqlc.narg('hidden_project_ids')::uuid[] IS NULL OR NOT EXISTS (
-                SELECT 1 FROM issue hidden_issue
-                WHERE hidden_issue.id = x.issue_id
-                  AND COALESCE(hidden_issue.project_id, '00000000-0000-0000-0000-000000000000'::uuid) = ANY(sqlc.narg('hidden_project_ids')::uuid[])
-            )))
-        WHEN 'agent' THEN (SELECT COUNT(*) FROM agent_to_label x WHERE x.label_id = l.id)
-        WHEN 'skill' THEN (SELECT COUNT(*) FROM skill_to_label x WHERE x.label_id = l.id)
-        ELSE 0
-    END::bigint AS usage_count
+-- The uses are counted once per label in one pass and joined, instead of once
+-- per row of the result.
+WITH uses AS (
+    -- MUL-8472: issues in private projects the caller cannot see are not counted.
+    SELECT x.label_id, COUNT(*) AS n
+    FROM issue_to_label x
+    JOIN issue_label own ON own.id = x.label_id AND own.workspace_id = sqlc.arg('workspace_id')::uuid
+    LEFT JOIN issue i ON i.id = x.issue_id
+    WHERE sqlc.arg('resource_type')::text = 'issue'
+      AND (sqlc.narg('hidden_project_ids')::uuid[] IS NULL
+           OR NOT (COALESCE(i.project_id, '00000000-0000-0000-0000-000000000000'::uuid) = ANY(sqlc.narg('hidden_project_ids')::uuid[])))
+    GROUP BY x.label_id
+    UNION ALL
+    SELECT x.label_id, COUNT(*) FROM agent_to_label x
+    WHERE sqlc.arg('resource_type')::text = 'agent' GROUP BY x.label_id
+    UNION ALL
+    SELECT x.label_id, COUNT(*) FROM skill_to_label x
+    WHERE sqlc.arg('resource_type')::text = 'skill' GROUP BY x.label_id
+)
+SELECT l.*, COALESCE(uses.n, 0)::bigint AS usage_count
 FROM issue_label l
+LEFT JOIN uses ON uses.label_id = l.id
 WHERE l.workspace_id = sqlc.arg('workspace_id')::uuid
   AND l.resource_type = sqlc.arg('resource_type')::text
-ORDER BY LOWER(name) ASC;
+ORDER BY LOWER(l.name) ASC;
 
 -- name: GetLabel :one
 SELECT * FROM issue_label
