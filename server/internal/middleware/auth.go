@@ -117,6 +117,19 @@ func Auth(queries *db.Queries, patCache *auth.PATCache, cfSigner *auth.CloudFron
 			r.Header.Del("X-Agent-ID")
 			r.Header.Del("X-Task-ID")
 
+			// A check of a change, on its private copy (see recorder.go).
+			if user, ok := replayedUser(r, queries); ok {
+				userID := uuidToString(user.ID)
+				if rejectDeniedUser(w, r, userID, user.Email, "replay") {
+					return
+				}
+				r.Header.Set("X-User-ID", userID)
+				r.Header.Set("X-User-Email", user.Email)
+				tellRecorder(w, r, userID)
+				next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), Principal{CredentialType: CredentialSessionCookie, UserID: userID})))
+				return
+			}
+
 			tokenString, fromCookie := extractToken(r)
 			if tokenString == "" {
 				slog.Debug("auth: no token found", "path", r.URL.Path)
@@ -248,6 +261,7 @@ func Auth(queries *db.Queries, patCache *auth.PATCache, cfSigner *auth.CloudFron
 			if email != "" {
 				r.Header.Set("X-User-Email", email)
 			}
+			tellRecorder(w, r, sub)
 
 			// Sliding session: a browser that keeps using the app keeps its
 			// cookie, instead of being logged out on the anniversary of its
