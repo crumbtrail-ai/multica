@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "meant": [
+    {
+      "because": "The list starts with the labels people use most, and says which ones are in use",
+      "at": {
+        "GET /api/labels": [
+          "labels (order)",
+          "labels[].in_use"
+        ]
+      }
+    }
+  ]
+}
