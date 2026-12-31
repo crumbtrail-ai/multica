@@ -183,7 +183,7 @@ func TestChatTitle_FallsBackWhenLLMDisabled(t *testing.T) {
 	}
 
 	// The async entry point must be a no-op (no panic, no change) when disabled.
-	testHandler.maybeGenerateChatTitleAsync(testWorkspaceID, testUserID, session.ID, session.Title, original)
+	testHandler.maybeGenerateChatTitleAsync(context.Background(), testWorkspaceID, testUserID, session.ID, session.Title, original)
 	time.Sleep(50 * time.Millisecond)
 	if got := chatSessionTitleFromDB(t, session.ID); got != original {
 		t.Fatalf("DB title changed after disabled async call: %q", got)
@@ -328,7 +328,7 @@ func TestChatTitle_AsyncPublishesSessionUpdated(t *testing.T) {
 		}
 	})
 
-	testHandler.maybeGenerateChatTitleAsync(testWorkspaceID, testUserID, session.ID, session.Title, original)
+	testHandler.maybeGenerateChatTitleAsync(context.Background(), testWorkspaceID, testUserID, session.ID, session.Title, original)
 
 	select {
 	case p := <-got:

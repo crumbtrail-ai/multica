@@ -47,7 +47,7 @@ func (h *Handler) ChannelChatTitleInitialized(workspaceID, creatorID, sessionID 
 // GenerateChannelChatTitle reuses the existing LLM + CAS title path after the
 // shared engine has persisted its deterministic first-message fallback.
 func (h *Handler) GenerateChannelChatTitle(workspaceID, creatorID, sessionID pgtype.UUID, currentTitle, sourceText string) {
-	h.maybeGenerateChatTitleAsync(uuidToString(workspaceID), uuidToString(creatorID), sessionID, currentTitle, sourceText)
+	h.maybeGenerateChatTitleAsync(context.Background(), uuidToString(workspaceID), uuidToString(creatorID), sessionID, currentTitle, sourceText)
 }
 
 // chatTitleSystemPrompt instructs the model to condense the opening of a
@@ -81,8 +81,8 @@ Rules:
 //
 // Design constraints from MUL-4295:
 //   - Non-blocking: never delays the user's send / first response. The work
-//     runs in a detached goroutine on context.Background() (the request context
-//     is cancelled the moment SendChatMessage returns).
+//     runs in its own goroutine. ctx carries the caller's request id and trace
+//     into the LLM call and its log lines.
 //   - Silent fallback: when the LLM layer is not configured (self-hosted with
 //     no key) or the call fails, we do nothing and leave the original
 //     first-message-derived title untouched — no error surfaces to the user.
@@ -92,7 +92,7 @@ Rules:
 // currentTitle is the session's title as observed at trigger time (the
 // default/original title). sourceText is the user's first message, which the
 // model condenses into a title.
-func (h *Handler) maybeGenerateChatTitleAsync(workspaceID, userID string, sessionID pgtype.UUID, currentTitle, sourceText string) {
+func (h *Handler) maybeGenerateChatTitleAsync(ctx context.Context, workspaceID, userID string, sessionID pgtype.UUID, currentTitle, sourceText string) {
 	// Short-circuit before spawning a goroutine when the LLM layer is disabled
 	// (self-hosted without MULTICA_LLM_API_KEY / MULTICA_LLM_BASE_URL): the
 	// original title is kept as-is, exactly matching pre-feature behavior.
@@ -119,7 +119,7 @@ func (h *Handler) maybeGenerateChatTitleAsync(workspaceID, userID string, sessio
 			}
 		}()
 
-		ctx, cancel := context.WithTimeout(context.Background(), chatTitleGenTimeout)
+		ctx, cancel := context.WithTimeout(ctx, chatTitleGenTimeout)
 		defer cancel()
 
 		updated, applied, err := h.generateChatSessionTitle(ctx, sessionID, currentTitle, sourceText)

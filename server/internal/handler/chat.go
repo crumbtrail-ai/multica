@@ -1151,7 +1151,7 @@ func (h *Handler) SendChatMessage(w http.ResponseWriter, r *http.Request) {
 	// manual rename mid-generation is never clobbered.
 	shouldGenerateTitle := shouldGenerateFirstMessageTitle(hadUserMessage, currentTitle, sent.InitialTitle, channelBacked, channelSourceKnown)
 	if shouldGenerateTitle {
-		h.maybeGenerateChatTitleAsync(workspaceID, userID, session.ID, currentTitle, req.Content)
+		h.maybeGenerateChatTitleAsync(r.Context(), workspaceID, userID, session.ID, currentTitle, req.Content)
 	}
 
 	writeJSON(w, http.StatusCreated, SendChatMessageResponse{
