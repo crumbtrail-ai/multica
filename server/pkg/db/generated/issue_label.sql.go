@@ -435,7 +435,7 @@ SELECT l.id, l.workspace_id, l.name, l.color, l.created_at, l.updated_at, l.reso
 FROM issue_label l
 WHERE l.workspace_id = $2::uuid
   AND l.resource_type = $3::text
-ORDER BY LOWER(name) ASC
+ORDER BY usage_count DESC, LOWER(name) ASC
 `
 
 type ListLabelsParams struct {

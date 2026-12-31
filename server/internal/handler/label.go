@@ -28,8 +28,10 @@ type LabelResponse struct {
 	Description  string `json:"description"`
 	Color        string `json:"color"`
 	UsageCount   int64  `json:"usage_count"`
-	CreatedAt    string `json:"created_at"`
-	UpdatedAt    string `json:"updated_at"`
+	// InUse is set in the list only, where the uses are counted.
+	InUse     *bool  `json:"in_use,omitempty"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
 }
 
 func labelToResponse(l db.IssueLabel) LabelResponse {
@@ -159,6 +161,8 @@ func (h *Handler) ListLabels(w http.ResponseWriter, r *http.Request) {
 	resp := make([]LabelResponse, len(labels))
 	for i, label := range labels {
 		resp[i] = labelListRowToResponse(label)
+		inUse := label.UsageCount > 0
+		resp[i].InUse = &inUse
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"labels": resp, "total": len(resp)})
 }

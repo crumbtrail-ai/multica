@@ -15,7 +15,7 @@ SELECT l.*,
 FROM issue_label l
 WHERE l.workspace_id = sqlc.arg('workspace_id')::uuid
   AND l.resource_type = sqlc.arg('resource_type')::text
-ORDER BY LOWER(name) ASC;
+ORDER BY usage_count DESC, LOWER(name) ASC;
 
 -- name: GetLabel :one
 SELECT * FROM issue_label
