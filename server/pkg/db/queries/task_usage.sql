@@ -243,16 +243,8 @@ ORDER BY squad_id NULLS LAST, agent_id, LOWER(provider), model;
 -- caller-supplied @tz — same Viewing-tz treatment as ListDashboardUsageDaily
 -- so the Time / Tasks tabs cut their day boundary identically to the
 -- Cost / Tokens tabs (a viewer east of UTC would otherwise see the four
--- tabs disagree on a "1d" window). Only terminal tasks (completed, failed,
--- or cancelled) with both started_at and completed_at populated contribute.
---
--- 'cancelled' is in the filter because a run the user stopped mid-flight
--- burned real agent time and real tokens before the stop landed
--- (CancelAgentTask accepts 'running'). Excluding it zeroed that time while
--- the cost rollup — which has no status filter at all — kept charging for
--- it, so Time/Tasks and Cost/Tokens were summing different task populations
--- on the same page. The started_at guard keeps a run cancelled while still
--- queued out: it never occupied an agent.
+-- tabs disagree on a "1d" window). Only finished tasks (completed or failed)
+-- with both started_at and completed_at populated contribute.
 --
 -- @since is already the viewer's local start-of-day-(N) (parseSinceParamInTZ)
 -- — passed straight through, NOT re-truncated; see ListDashboardUsageDaily.
@@ -269,7 +261,7 @@ FROM agent_task_queue atq
 JOIN agent a ON a.id = atq.agent_id
 LEFT JOIN issue i ON i.id = atq.issue_id
 WHERE a.workspace_id = $1
-  AND atq.status IN ('completed', 'failed', 'cancelled')
+  AND atq.status IN ('completed', 'failed')
   AND atq.started_at IS NOT NULL
   AND atq.completed_at IS NOT NULL
   AND atq.completed_at >= sqlc.arg('since')::timestamptz
@@ -284,13 +276,12 @@ ORDER BY DATE(atq.completed_at AT TIME ZONE sqlc.arg('tz')::text) DESC;
 
 -- name: ListDashboardAgentRunTime :many
 -- Per-agent total task run time and task count for the workspace, optionally
--- scoped to a single project. Counts only terminal runs (completed, failed,
--- or cancelled) with both started_at and completed_at populated — queued/
+-- scoped to a single project. Counts only finished runs (completed or
+-- failed) with both started_at and completed_at populated — queued/
 -- running tasks have no finite duration. Anchored on completed_at so the
 -- window matches the token cost window (which is anchored on tu.created_at,
 -- ~= completion time).
 --
--- See ListDashboardRunTimeDaily for why 'cancelled' belongs in the filter.
 -- metered_task_count uses task_usage row existence, not token totals, so a
 -- provider-reported zero stays distinct from a run that reported nothing.
 --
@@ -315,7 +306,7 @@ FROM agent_task_queue atq
 JOIN agent a ON a.id = atq.agent_id
 LEFT JOIN issue i ON i.id = atq.issue_id
 WHERE a.workspace_id = $1
-  AND atq.status IN ('completed', 'failed', 'cancelled')
+  AND atq.status IN ('completed', 'failed')
   AND atq.started_at IS NOT NULL
   AND atq.completed_at IS NOT NULL
   AND atq.completed_at >= @since::timestamptz
@@ -348,7 +339,7 @@ FROM agent_task_queue atq
 JOIN agent a ON a.id = atq.agent_id
 LEFT JOIN issue i ON i.id = atq.issue_id
 WHERE a.workspace_id = $1
-  AND atq.status IN ('completed', 'failed', 'cancelled')
+  AND atq.status IN ('completed', 'failed')
   AND atq.started_at IS NOT NULL
   AND atq.completed_at IS NOT NULL
   AND atq.completed_at >= @since::timestamptz
