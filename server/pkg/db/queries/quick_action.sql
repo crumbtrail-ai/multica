@@ -23,7 +23,7 @@ WHERE workspace_id = $1 AND status = 'active';
 
 -- name: CreateQuickAction :one
 INSERT INTO quick_action (
-    workspace_id, name, description, assignee_type, assignee_id, prompt,
+    workspace_id, name, description, assignee_type, assignee_id, body,
     visibility, created_by_type, created_by_id
 ) VALUES (
     sqlc.arg('workspace_id')::uuid,
@@ -31,7 +31,7 @@ INSERT INTO quick_action (
     sqlc.arg('description')::text,
     sqlc.arg('assignee_type')::text,
     sqlc.arg('assignee_id')::uuid,
-    sqlc.arg('prompt')::text,
+    sqlc.arg('body')::text,
     sqlc.arg('visibility')::text,
     sqlc.arg('created_by_type')::text,
     sqlc.arg('created_by_id')::uuid
@@ -48,7 +48,7 @@ UPDATE quick_action SET
     assignee_type = COALESCE(sqlc.narg('assignee_type'), assignee_type),
     assignee_id = CASE WHEN sqlc.narg('assignee_type')::text IS NOT NULL
         THEN sqlc.narg('assignee_id')::uuid ELSE assignee_id END,
-    prompt = COALESCE(sqlc.narg('prompt'), prompt),
+    body = COALESCE(sqlc.narg('body'), body),
     visibility = COALESCE(sqlc.narg('visibility'), visibility),
     status = COALESCE(sqlc.narg('status'), status),
     updated_at = now()

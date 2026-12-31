@@ -33,7 +33,7 @@ func TestBuildQuickActionBodySharedContract(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {
 			got := buildQuickActionBody(
-				db.QuickAction{AssigneeType: tc.Action.AssigneeType, Prompt: tc.Action.Prompt},
+				db.QuickAction{AssigneeType: tc.Action.AssigneeType, Body: tc.Action.Prompt},
 				quickActionTarget{Name: tc.Action.TargetName, MentionType: tc.Action.AssigneeType, MentionID: tc.Action.AssigneeID},
 			)
 			if got != tc.Expected {

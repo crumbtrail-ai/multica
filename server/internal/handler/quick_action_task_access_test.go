@@ -17,12 +17,12 @@ func TestQuickActionTaskTokenPrivateAccess(t *testing.T) {
 	const secret = "runtime owner's private prompt"
 	privateID := dbfx.Insert(t, "quick_action", testutil.Cols{
 		"workspace_id": testWorkspaceID, "name": "Owner private", "description": "",
-		"assignee_type": "", "prompt": secret, "visibility": "private",
+		"assignee_type": "", "body": secret, "visibility": "private",
 		"created_by_type": "member", "created_by_id": testUserID,
 	})
 	publicID := dbfx.Insert(t, "quick_action", testutil.Cols{
 		"workspace_id": testWorkspaceID, "name": "Shared public", "description": "",
-		"assignee_type": "", "prompt": "shared prompt", "visibility": "public",
+		"assignee_type": "", "body": "shared prompt", "visibility": "public",
 		"created_by_type": "member", "created_by_id": testUserID,
 	})
 	issueID := dbfx.Issue(t, "Quick action task access", nil)

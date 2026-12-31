@@ -56,7 +56,7 @@ func newTriageRunFixture(t *testing.T) triageRunFixture {
 	var actionID string
 	dbfx.QueryRow(t, `
 		INSERT INTO quick_action (
-			workspace_id, name, description, assignee_type, assignee_id, prompt,
+			workspace_id, name, description, assignee_type, assignee_id, body,
 			visibility, created_by_type, created_by_id
 		) VALUES ($1, 'Triage No Run', '', 'agent', $2, 'take a look', 'public', 'member', $3)
 		RETURNING id

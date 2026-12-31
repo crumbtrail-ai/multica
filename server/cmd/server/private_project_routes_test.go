@@ -498,7 +498,7 @@ func TestEveryRouteByProjectObjectIDHidesPrivateProjects(t *testing.T) {
 	shared.propertyID = fx.Insert(t, "issue_property", dbfx.Cols{"workspace_id": fx.WorkspaceID, "name": "Probe", "type": "text"})
 	shared.quickActionID = fx.Insert(t, "quick_action", dbfx.Cols{
 		"workspace_id": fx.WorkspaceID, "name": "Probe", "assignee_type": "agent", "assignee_id": shared.agentID,
-		"prompt": "Probe", "created_by_type": "member", "created_by_id": insiderID,
+		"body": "Probe", "created_by_type": "member", "created_by_id": insiderID,
 	})
 
 	// The insider's control calls read and delete stored files: keep them in
