@@ -2528,34 +2528,7 @@ WITH wakeup_source AS MATERIALIZED (SELECT set_config('multica.source_task_id', 
         COALESCE($7::text, i.priority) AS next_priority,
         $8::text AS next_assignee_type,
         $9::uuid AS next_assignee_id,
-        CASE
-            -- An explicit position wins. Cross-column drag-and-drop sends
-            -- status and position together and means the slot it dropped on.
-            WHEN $10::double precision IS NOT NULL
-                THEN $10::double precision
-            -- position ranks an issue *within* its (workspace, status)
-            -- column, so it stops meaning anything the moment the column
-            -- changes: the value that put the issue on top of Todo lands it
-            -- below every hand-dragged issue in Done. Re-rank to the top of
-            -- the destination, the same policy new issues get from
-            -- NextTopPosition. Keep the two in sync.
-            --
-            -- Two status changes running at once can read the same MIN and
-            -- claim one slot. Every position-ordered query carries a unique
-            -- final key (created_at DESC, id DESC), so a tie leaves the
-            -- relative order of simultaneous moves arbitrary but never
-            -- unstable across pages. Creation avoids the tie by computing its
-            -- min under the workspace counter lock; a status change holds no
-            -- such lock and is not worth taking one for.
-            WHEN i.status IS DISTINCT FROM COALESCE($6::text, i.status)
-                THEN (
-                    SELECT COALESCE(MIN(target.position), 0) - 1
-                    FROM issue AS target
-                    WHERE target.workspace_id = i.workspace_id
-                      AND target.status = $6::text
-                )
-            ELSE i.position
-        END AS next_position,
+        COALESCE($10::double precision, i.position) AS next_position,
         $11::date AS next_start_date,
         $12::date AS next_due_date,
         $13::uuid AS next_parent_issue_id,
@@ -2800,12 +2773,6 @@ UPDATE issue AS i SET
     -- Background writers (GitHub, task recovery) go through here, so they
     -- cannot leave a pointer on a reopened issue.
     duplicate_of_issue_id = CASE WHEN $2 = 'cancelled' AND i.status = 'cancelled' THEN i.duplicate_of_issue_id ELSE NULL END,
-    position = CASE WHEN i.status IS DISTINCT FROM $2 THEN (
-        SELECT COALESCE(MIN(target.position), 0) - 1
-        FROM issue AS target
-        WHERE target.workspace_id = i.workspace_id
-          AND target.status = $2
-    ) ELSE i.position END,
     revision = i.revision + CASE WHEN i.status IS DISTINCT FROM $2 THEN 1 ELSE 0 END,
     last_activity_at = CASE WHEN i.status IS DISTINCT FROM $2
         THEN GREATEST(COALESCE(i.last_activity_at, i.updated_at), now())
@@ -2825,10 +2792,6 @@ type UpdateIssueStatusParams struct {
 }
 
 // Workspace_id in the WHERE clause is a SQL-layer tenant guard; see DeleteIssue.
-// Repositioning lives here rather than in the callers (GitHub sync, agent task
-// completion) so a status write cannot land without one: an issue carrying its
-// old column's rank into a new column is the bug this guards against. See the
-// next_position CASE in UpdateIssue for the policy.
 func (q *Queries) UpdateIssueStatus(ctx context.Context, arg UpdateIssueStatusParams) (Issue, error) {
 	row := q.db.QueryRow(ctx, updateIssueStatus,
 		arg.ID,
