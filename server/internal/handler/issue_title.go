@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -72,18 +73,18 @@ func (h *Handler) resolveAutoIssueTitle(
 	description *string,
 	sourceContext *service.SourceContextSnapshot,
 	hasAttachments bool,
-) (string, *string) {
+) (string, *string, error) {
 	if description == nil {
-		return fallbackIssueTitle("", sourceContext), nil
+		return fallbackIssueTitle("", sourceContext), nil, nil
 	}
 	raw := *description
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
-		return fallbackIssueTitle("", sourceContext), description
+		return fallbackIssueTitle("", sourceContext), description, nil
 	}
 
 	if promoted, ok := promoteShortDescriptionToTitle(trimmed, sourceContext, hasAttachments); ok {
-		return promoted, nil
+		return promoted, nil, nil
 	}
 
 	// Preserve the user's original description verbatim from here on.
@@ -91,13 +92,17 @@ func (h *Handler) resolveAutoIssueTitle(
 	if prose == "" {
 		// Description contains only attachments/images/URLs with no prose text:
 		// avoid a wasted LLM call and derive a deterministic fallback title.
-		return fallbackIssueTitle(trimmed, sourceContext), description
+		return fallbackIssueTitle(trimmed, sourceContext), description, nil
 	}
 
-	if title, ok := h.generateAutoIssueTitleLLM(ctx, prose, sourceContext); ok {
-		return title, description
+	if h.LLM == nil || !h.LLM.Enabled() {
+		return fallbackIssueTitle(trimmed, sourceContext), description, nil
 	}
-	return fallbackIssueTitle(trimmed, sourceContext), description
+	title, ok := h.generateAutoIssueTitleLLM(ctx, prose, sourceContext)
+	if !ok {
+		return "", description, errIssueTitleUnavailable
+	}
+	return title, description, nil
 }
 
 // promoteShortDescriptionToTitle checks whether a short single-line plain text
@@ -132,6 +137,11 @@ func promoteShortDescriptionToTitle(
 	}
 	return cleaned, true
 }
+
+// errIssueTitleUnavailable says that no title could be written for a long
+// description. The first words of it used to stand in, which read like a title
+// somebody chose.
+var errIssueTitleUnavailable = errors.New("issue title unavailable")
 
 var defaultIssueTitleRunning atomic.Int32
 
@@ -173,12 +183,12 @@ func (h *Handler) generateAutoIssueTitleLLM(
 		issueTitleMaxCompletionTokens,
 	)
 	if err != nil {
-		slog.Warn("issue auto-title generation failed; using fallback", "error", err)
+		slog.Warn("issue auto-title generation failed", "error", err)
 		return "", false
 	}
 	title := parseIssueTitleJSON(raw)
 	if title == "" {
-		slog.Warn("issue auto-title generation returned empty title; using fallback")
+		slog.Warn("issue auto-title generation returned empty title")
 		return "", false
 	}
 	return title, true

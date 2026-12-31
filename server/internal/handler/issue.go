@@ -4027,7 +4027,12 @@ func (h *Handler) CreateIssue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Title == "" && req.AutoTitle {
-		req.Title, req.Description = h.resolveAutoIssueTitle(r.Context(), req.Description, nil, len(attachmentIDs) > 0)
+		var titleErr error
+		req.Title, req.Description, titleErr = h.resolveAutoIssueTitle(r.Context(), req.Description, nil, len(attachmentIDs) > 0)
+		if titleErr != nil {
+			writeErrorCode(w, http.StatusServiceUnavailable, "title_unavailable", "could not write a title, please add one")
+			return
+		}
 	}
 	res, err := h.IssueService.Create(r.Context(), service.IssueCreateParams{
 		BlockedBy:              blockerIDs,
