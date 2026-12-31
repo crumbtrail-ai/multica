@@ -1,5 +1,5 @@
 # --- Build stage ---
-FROM golang:1.27.4-alpine AS builder
+FROM golang:1.27.5-alpine AS builder
 
 # Package sources. Override them to build behind a mirror.
 ARG ALPINE_MIRROR=https://dl-cdn.alpinelinux.org/alpine
