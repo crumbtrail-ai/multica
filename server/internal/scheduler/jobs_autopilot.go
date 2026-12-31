@@ -455,10 +455,6 @@ func autopilotHandler(
 			wsQuiet = service.ParseWorkspaceAutomationSettings(ws.Settings).QuietHours
 		}
 		effQuiet, _ := service.ResolveEffectiveQuietHours(autopilot.QuietHours, wsQuiet)
-		tz := DefaultAutopilotScheduleTimezone
-		if trigger.Timezone.Valid && trigger.Timezone.String != "" {
-			tz = trigger.Timezone.String
-		}
 		if quiet, quietEnd := effQuiet.Boundary(in.PlanTime); quiet {
 			_ = queries.SetTriggerNextRunOnly(ctx, db.SetTriggerNextRunOnlyParams{
 				ID:        trigger.ID,
@@ -476,16 +472,9 @@ func autopilotHandler(
 			return HandlerResult{}, fmt.Errorf("dispatch for plan: %w", err)
 		}
 
-		if next, ok := advancedNextRunWithQuietHours(trigger.CronExpression.String, tz, in.PlanTime, time.Now(), effQuiet); ok {
-			// The zero time means the cron has no further occurrence the
-			// library can find; store NULL rather than year 0001.
-			_ = queries.AdvanceTriggerNextRun(ctx, db.AdvanceTriggerNextRunParams{
-				ID:        trigger.ID,
-				NextRunAt: pgtype.Timestamptz{Time: next, Valid: !next.IsZero()},
-			})
-		} else {
-			_ = queries.TouchAutopilotTriggerFiredAt(ctx, trigger.ID)
-		}
+		// The planner works out the next occurrence from the cron expression on
+		// every tick, so the only thing to store is that this one fired.
+		_ = queries.TouchAutopilotTriggerFiredAt(ctx, trigger.ID)
 
 		return HandlerResult{
 			RowsAffected: 1,
@@ -495,43 +484,6 @@ func autopilotHandler(
 			},
 		}, nil
 	}
-}
-
-// advancedNextRun computes the display-only next_run_at value to write
-// after a schedule trigger fires at planTime. It evaluates the cron on the
-// app local clock (`now`, normally time.Now()) but anchors at
-// max(now, planTime), so the result is always strictly after the slot that
-// just fired — even when this app instance's clock lags the DB clock that
-// judged the plan due. Without that floor a sub-second-late local clock
-// could recompute the same slot and the next_run_at staleness bug
-// (MUL-3749) would reappear at the top-of-period boundary. Returns
-// ok=false when the cron/timezone fail to parse, signalling the caller to
-// fall back to a last_fired_at-only bump.
-func advancedNextRun(cronExpr, timezone string, planTime, now time.Time) (time.Time, bool) {
-	anchor := now
-	if planTime.After(anchor) {
-		anchor = planTime
-	}
-	next, err := service.NextOccurrenceAfterUTC(cronExpr, timezone, anchor)
-	if err != nil {
-		return time.Time{}, false
-	}
-	return next, true
-}
-
-// advancedNextRunWithQuietHours computes the next effective run time after
-// max(now, planTime) using the same quiet-hours deferral rule as the scheduler
-// (any occurrence inside quiet hours defers to the end of that quiet window).
-func advancedNextRunWithQuietHours(cronExpr, timezone string, planTime, now time.Time, quietHours service.CheckinQuietHours) (time.Time, bool) {
-	anchor := now
-	if planTime.After(anchor) {
-		anchor = planTime
-	}
-	next, err := service.NextAutopilotRunAtUTC(cronExpr, timezone, anchor, quietHours)
-	if err != nil {
-		return time.Time{}, false
-	}
-	return next, true
 }
 
 // parseScopeUUID converts a scope.ID string back into pgtype.UUID.

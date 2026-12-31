@@ -8,67 +8,6 @@ import (
 	"github.com/multica-ai/multica/server/internal/service"
 )
 
-func TestAdvancedNextRunWithQuietHours(t *testing.T) {
-	quiet := service.CheckinQuietHours{
-		Enabled:  true,
-		Start:    "23:00",
-		End:      "08:00",
-		Timezone: "Asia/Shanghai",
-	}
-
-	loc, err := time.LoadLocation("Asia/Shanghai")
-	if err != nil {
-		t.Fatalf("load tz: %v", err)
-	}
-
-	// Hourly cron at 22:00 CST (14:00 UTC): next slot 23:00 CST falls in quiet
-	// hours [23:00, 08:00), so it defers to 08:00 CST next day (00:00 UTC).
-	now := time.Date(2026, 12, 23, 22, 0, 0, 0, loc).UTC()
-	next, ok := advancedNextRunWithQuietHours("0 * * * *", "Asia/Shanghai", now, now, quiet)
-	if !ok {
-		t.Fatalf("expected ok=true")
-	}
-	want := time.Date(2026, 12, 24, 8, 0, 0, 0, loc).UTC()
-	if !next.Equal(want) {
-		t.Fatalf("got next=%s, want %s", next.In(loc), want.In(loc))
-	}
-
-	// Daily 02:00 CST with 23:00-08:00 quiet hours: before 08:00 on Dec 23
-	// (anchor Dec 22 10:00), next run is Dec 23 08:00 CST; after firing at
-	// Dec 23 08:00 CST, next run is Dec 24 08:00 CST (never skips 8 days to Jan 1).
-	before := time.Date(2026, 12, 22, 10, 0, 0, 0, loc).UTC()
-	nextDaily, ok := advancedNextRunWithQuietHours("0 2 * * *", "Asia/Shanghai", before, before, quiet)
-	if !ok {
-		t.Fatalf("expected ok=true for daily 02:00")
-	}
-	wantDec23 := time.Date(2026, 12, 23, 8, 0, 0, 0, loc).UTC()
-	if !nextDaily.Equal(wantDec23) {
-		t.Fatalf("daily 02:00 before quiet end: got %s, want %s", nextDaily.In(loc), wantDec23.In(loc))
-	}
-
-	afterFire := time.Date(2026, 12, 23, 8, 0, 0, 0, loc).UTC()
-	nextAfterFire, ok := advancedNextRunWithQuietHours("0 2 * * *", "Asia/Shanghai", afterFire, afterFire, quiet)
-	if !ok {
-		t.Fatalf("expected ok=true after 08:00 fire")
-	}
-	wantDec24 := time.Date(2026, 12, 24, 8, 0, 0, 0, loc).UTC()
-	if !nextAfterFire.Equal(wantDec24) {
-		t.Fatalf("daily 02:00 after 08:00 fire: got %s, want %s", nextAfterFire.In(loc), wantDec24.In(loc))
-	}
-
-	// When quiet hours are disabled, next slot stays 23:00 CST.
-	disabled := quiet
-	disabled.Enabled = false
-	nextNoQuiet, ok := advancedNextRunWithQuietHours("0 * * * *", "Asia/Shanghai", now, now, disabled)
-	if !ok {
-		t.Fatalf("expected ok=true when disabled")
-	}
-	wantNoQuiet := time.Date(2026, 12, 23, 23, 0, 0, 0, loc).UTC()
-	if !nextNoQuiet.Equal(wantNoQuiet) {
-		t.Fatalf("got next=%s, want %s", nextNoQuiet.In(loc), wantNoQuiet.In(loc))
-	}
-}
-
 func TestAutopilotPlansForScope_QuietHoursDeferral(t *testing.T) {
 	loc, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {
