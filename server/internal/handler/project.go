@@ -363,6 +363,20 @@ type UpdateProjectRequest struct {
 	CheckinInstructions *string `json:"checkin_instructions,omitempty"`
 }
 
+// projectWithStats is a project as the API shows it, with its issue numbers and
+// the number of its resources.
+func (h *Handler) projectWithStats(ctx context.Context, p db.Project) ProjectResponse {
+	resp := projectToResponse(p)
+	ids := []pgtype.UUID{p.ID}
+	if s, ok := h.loadProjectIssueStatsMap(ctx, p.WorkspaceID, ids)[resp.ID]; ok {
+		applyProjectIssueStats(&resp, p.UpdatedAt, s)
+	}
+	if counts, err := h.Queries.GetProjectResourceCounts(ctx, ids); err == nil && len(counts) > 0 {
+		resp.ResourceCount = counts[0].ResourceCount
+	}
+	return resp
+}
+
 func (h *Handler) ListProjects(w http.ResponseWriter, r *http.Request) {
 	workspaceID := h.resolveWorkspaceID(r)
 	wsUUID, ok := parseUUIDOrBadRequest(w, workspaceID, "workspace_id")
@@ -398,30 +412,9 @@ func (h *Handler) ListProjects(w http.ResponseWriter, r *http.Request) {
 	}
 	projects = visible
 
-	// Batch-fetch issue stats and resource counts for all projects
-	statsMap := map[string]db.GetProjectIssueStatsRow{}
-	resourceCountMap := make(map[string]int64)
-	if len(projects) > 0 {
-		projectIDs := make([]pgtype.UUID, len(projects))
-		for i, p := range projects {
-			projectIDs[i] = p.ID
-		}
-		statsMap = h.loadProjectIssueStatsMap(r.Context(), wsUUID, projectIDs)
-		counts, err := h.Queries.GetProjectResourceCounts(r.Context(), projectIDs)
-		if err == nil {
-			for _, c := range counts {
-				resourceCountMap[uuidToString(c.ProjectID)] = c.ResourceCount
-			}
-		}
-	}
-
 	resp := make([]ProjectResponse, len(projects))
 	for i, p := range projects {
-		resp[i] = projectToResponse(p)
-		if s, ok := statsMap[resp[i].ID]; ok {
-			applyProjectIssueStats(&resp[i], p.UpdatedAt, s)
-		}
-		resp[i].ResourceCount = resourceCountMap[resp[i].ID]
+		resp[i] = h.projectWithStats(r.Context(), p)
 	}
 	h.fillProjectChats(r, resp, projects)
 	sortProjectResponses(resp, query.sort, query.desc)
