@@ -357,8 +357,31 @@ func envBool(name string, def bool) bool {
 	return v
 }
 
+// backgroundServices builds the task and autopilot services the background
+// workers use, on their own database pool handle and with the settings of the
+// ones that answer requests.
 func backgroundServices(h *handler.Handler) (*service.TaskService, *service.AutopilotService) {
-	return h.TaskService, h.AutopilotService
+	web := h.TaskService
+	tasks := service.NewTaskService(web.Queries, web.TxStarter, web.Hub, web.Bus, web.Wakeup)
+	tasks.TerminalWakeup = web.TerminalWakeup
+	tasks.Analytics = web.Analytics
+	tasks.Metrics = web.Metrics
+	tasks.RecordMemberActivity = web.RecordMemberActivity
+	tasks.ReadSelector = web.ReadSelector
+	tasks.PRSnapshotsEnabled = web.PRSnapshotsEnabled
+	tasks.SourceContextStorage = web.SourceContextStorage
+	tasks.FeatureFlags = web.FeatureFlags
+	tasks.AgentSecrets = web.AgentSecrets
+	tasks.Composio = web.Composio
+	tasks.QuickActions = web.QuickActions
+	tasks.RollingSummary = web.RollingSummary
+	tasks.CommentTriggers = web.CommentTriggers
+	tasks.PublishCommentReceipts = web.PublishCommentReceipts
+
+	autopilots := service.NewAutopilotService(web.Queries, web.TxStarter, web.Bus, tasks)
+	autopilots.Entitlements = h.AutopilotService.Entitlements
+	autopilots.QuotaMetrics = h.AutopilotService.QuotaMetrics
+	return tasks, autopilots
 }
 
 // jwtSecretBootError returns a non-nil error when the combination of
@@ -849,11 +872,6 @@ func main() {
 	h.StartBrowserPush(sweepCtx, bus)
 	autopilotCtx, autopilotCancel := context.WithCancel(context.Background())
 	telemetryWorker := selfhosttelemetry.New(pool, version, telemetryConfig, slog.Default())
-	// Reuse the router's services here. In particular, the router wires the
-	// EmptyClaim cache into TaskService; constructing a second TaskService for
-	// scheduled Autopilot dispatch would send the daemon wakeup without bumping
-	// that cache's version, so an idle runtime could keep returning an empty
-	// claim until the cache TTL expires.
 	taskSvc, autopilotSvc := backgroundServices(h)
 	registerAutopilotListeners(bus, autopilotSvc)
 
