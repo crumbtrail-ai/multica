@@ -354,6 +354,39 @@ func archiveStaleTaskFailedInbox(
 		"row_count", len(rows), "recipient_count", count)
 }
 
+// archiveFinishedIssueInbox archives every notification for an issue that
+// reached a done or closed status, read or not: finished work leaves the
+// inbox, the same set "Archive completed" clears by hand.
+func archiveFinishedIssueInbox(
+	ctx context.Context,
+	queries *db.Queries,
+	bus *events.Bus,
+	workspaceID string,
+	issueID string,
+) {
+	rows, err := queries.ArchiveInboxByIssueForAllRecipients(ctx, db.ArchiveInboxByIssueForAllRecipientsParams{
+		WorkspaceID: parseUUID(workspaceID),
+		IssueID:     parseUUID(issueID),
+	})
+	if err != nil {
+		slog.Error("archive finished issue inbox: query failed",
+			"workspace_id", workspaceID, "issue_id", issueID, "error", err)
+		return
+	}
+	if len(rows) == 0 {
+		return
+	}
+	recipients := make([]inboxArchivedRecipient, len(rows))
+	for i, row := range rows {
+		recipients[i] = inboxArchivedRecipient{Type: row.RecipientType, ID: row.RecipientID}
+	}
+	count := publishInboxBatchArchived(bus, workspaceID, issueID, inbox.ArchiveReasonCompleted, recipients)
+
+	slog.Info("archive finished issue inbox: archived rows",
+		"workspace_id", workspaceID, "issue_id", issueID,
+		"row_count", len(rows), "recipient_count", count)
+}
+
 // issueFieldActions lists the auto-archive actions an issue:updated payload
 // took on fields other than status, which depends on the status category.
 // Title, description and parent edits archive nothing.
@@ -1114,16 +1147,15 @@ func registerNotificationListeners(bus *events.Bus, pool *pgxpool.Pool) {
 				archiveStaleTaskFailedInbox(ctx, queries, bus, e.WorkspaceID, issue.ID)
 			}
 
-			// Archived at the end of this listener, after the status_changed
-			// rows above, so "moved to Done" leaves the actor's inbox together
-			// with the rest of the issue's notifications.
+			// After the status_changed rows above, so "moved to Done" leaves
+			// the inbox together with the rest of the issue's notifications.
 			category, categoryErr := issuestatus.CategoryWithError(ctx, queries, parseUUID(e.WorkspaceID), issue.Status)
 			switch {
 			case categoryErr != nil:
 				slog.Warn("resolve issue status category for actor issue inbox archive; keeping rows",
 					"issue_id", issue.ID, "status", issue.Status, "error", categoryErr)
 			case category == issuestatus.CategoryDone, category == issuestatus.CategoryClosed:
-				archiveActions = append(archiveActions, inbox.AutoArchiveCompletedPref)
+				archiveFinishedIssueInbox(ctx, queries, bus, e.WorkspaceID, issue.ID)
 			case category == issuestatus.CategoryStarted:
 				archiveActions = append(archiveActions, inbox.AutoArchiveStatusPref)
 			}

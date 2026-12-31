@@ -163,6 +163,45 @@ func (q *Queries) ArchiveInboxByIssueAndType(ctx context.Context, arg ArchiveInb
 	return items, nil
 }
 
+const archiveInboxByIssueForAllRecipients = `-- name: ArchiveInboxByIssueForAllRecipients :many
+UPDATE inbox_item SET archived = true, snoozed_until = NULL, snoozed_at = NULL, returned_at = NULL
+WHERE workspace_id = $1 AND issue_id = $2 AND archived = false
+  AND type <> 'agent_question'
+RETURNING recipient_type, recipient_id
+`
+
+type ArchiveInboxByIssueForAllRecipientsParams struct {
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	IssueID     pgtype.UUID `json:"issue_id"`
+}
+
+type ArchiveInboxByIssueForAllRecipientsRow struct {
+	RecipientType string      `json:"recipient_type"`
+	RecipientID   pgtype.UUID `json:"recipient_id"`
+}
+
+// A finished issue leaves the inbox for everyone who follows it. Open agent
+// questions stay: finishing the issue does not answer them.
+func (q *Queries) ArchiveInboxByIssueForAllRecipients(ctx context.Context, arg ArchiveInboxByIssueForAllRecipientsParams) ([]ArchiveInboxByIssueForAllRecipientsRow, error) {
+	rows, err := q.db.Query(ctx, archiveInboxByIssueForAllRecipients, arg.WorkspaceID, arg.IssueID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ArchiveInboxByIssueForAllRecipientsRow{}
+	for rows.Next() {
+		var i ArchiveInboxByIssueForAllRecipientsRow
+		if err := rows.Scan(&i.RecipientType, &i.RecipientID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const archiveInboxByIssueKeepingQuestions = `-- name: ArchiveInboxByIssueKeepingQuestions :execrows
 UPDATE inbox_item SET archived = true, snoozed_until = NULL, snoozed_at = NULL, returned_at = NULL
 WHERE workspace_id = $1 AND recipient_type = $2 AND recipient_id = $3 AND inbox_item.issue_id = $4 AND archived = false
