@@ -617,7 +617,7 @@ func (h *Handler) UpdateDoc(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "doc not found")
 		return
 	}
-	if doc.Revision != req.BaseRevision {
+	if req.Action == "restore" && doc.Revision != req.BaseRevision {
 		writeRevisionConflict(w, "doc", doc.ID, req.BaseRevision, doc.Revision)
 		return
 	}

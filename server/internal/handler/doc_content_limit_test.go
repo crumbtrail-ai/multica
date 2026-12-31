@@ -137,8 +137,8 @@ func TestOversizedDocFromBeforeTheLimitBypassesCollab(t *testing.T) {
 	if updated.Revision != 2 {
 		t.Fatalf("a shorter write must land directly: revision %d", updated.Revision)
 	}
-	// Written directly, so a stale base is refused instead of merged.
-	testutil.Call(t, testHandler.UpdateDoc, withURLParam(newRequest("PATCH", "/api/docs/"+doc.ID, map[string]any{"base_revision": 1, "content": "MARK"}), "id", doc.ID)).Want(http.StatusConflict)
+	// A restore from a stale base is refused.
+	testutil.Call(t, testHandler.UpdateDoc, withURLParam(newRequest("PATCH", "/api/docs/"+doc.ID, map[string]any{"base_revision": 1, "action": "restore", "action_ref": 1}), "id", doc.ID)).Want(http.StatusConflict)
 
 	wantDocContentTooLong(t, editDoc(t, doc.ID, collab.TextEdit{OldText: "MARK", NewText: "MARKX"}), docMax+51)
 	editDoc(t, doc.ID, collab.TextEdit{OldText: "MARK", NewText: "M"}).Want(http.StatusOK)
@@ -282,8 +282,8 @@ func TestDocDetachRequiresAcknowledgementAndCurrentRevision(t *testing.T) {
 	}))
 	defer flushed.Close()
 	useCollab(t, flushed.URL)
-	patchDoc(t, doc.ID, body).Want(http.StatusConflict)
-	if docRevision(t, doc.ID) != 2 {
-		t.Fatal("overwrote concurrent edit")
+	patchDoc(t, doc.ID, body).Want(http.StatusOK)
+	if docRevision(t, doc.ID) != 3 {
+		t.Fatal("the latest save did not win")
 	}
 }
