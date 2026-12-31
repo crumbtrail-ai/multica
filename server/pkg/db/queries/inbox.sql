@@ -299,6 +299,14 @@ WHERE workspace_id = $1 AND recipient_type = $2 AND recipient_id = $3 AND inbox_
         AND t.status = 'deferred' AND t.context->>'two_factor_hold' IS NOT NULL))
   AND (sqlc.narg('arrived_before')::timestamptz IS NULL OR GREATEST(created_at, result_at) < sqlc.narg('arrived_before')::timestamptz);
 
+-- name: ArchiveInboxByIssueForAllRecipients :many
+-- A finished issue leaves the inbox for everyone who follows it. Open agent
+-- questions stay: finishing the issue does not answer them.
+UPDATE inbox_item SET archived = true, snoozed_until = NULL, snoozed_at = NULL, returned_at = NULL
+WHERE workspace_id = $1 AND issue_id = $2 AND archived = false
+  AND type <> 'agent_question'
+RETURNING recipient_type, recipient_id;
+
 -- name: SettleInboxByIssue :execrows
 -- The recipient put an agent to work on the issue at acted_at: what its active
 -- rows asked of them by then is dealt with. An open question is only when
