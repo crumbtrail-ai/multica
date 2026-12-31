@@ -325,8 +325,7 @@ func (h *Handler) SendAccountDeletionCode(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var req AccountDeletionCodeRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	user, ok := h.loadLiveUser(w, r, userID)
@@ -421,8 +420,7 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req AccountDeletionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	code := strings.TrimSpace(req.Code)

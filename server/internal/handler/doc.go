@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -421,8 +420,7 @@ func (h *Handler) CreateDoc(w http.ResponseWriter, r *http.Request) {
 	}
 	var req CreateDocRequest
 	r.Body = http.MaxBytesReader(w, r.Body, docBodyMaxBytes)
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	// PostgreSQL TEXT rejects NUL, which survives a JSON round trip.
@@ -544,8 +542,7 @@ func (h *Handler) UpdateDoc(w http.ResponseWriter, r *http.Request) {
 	}
 	var req UpdateDocRequest
 	r.Body = http.MaxBytesReader(w, r.Body, docBodyMaxBytes)
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	if req.BaseRevision <= 0 {
@@ -688,8 +685,7 @@ func (h *Handler) MoveDoc(w http.ResponseWriter, r *http.Request) {
 	}
 	var req MoveDocRequest
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	if req.Visibility != nil && !validDocVisibility(*req.Visibility) {
@@ -961,8 +957,7 @@ func (h *Handler) CreateDocFolder(w http.ResponseWriter, r *http.Request) {
 	}
 	var req CreateDocFolderRequest
 	r.Body = http.MaxBytesReader(w, r.Body, 8192)
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	req.Title = strings.TrimSpace(sanitizeNullBytes(req.Title))
@@ -1048,8 +1043,7 @@ func (h *Handler) UpdateDocFolder(w http.ResponseWriter, r *http.Request) {
 	}
 	var req UpdateDocFolderRequest
 	r.Body = http.MaxBytesReader(w, r.Body, 8192)
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	req.Title = strings.TrimSpace(sanitizeNullBytes(req.Title))
@@ -1142,8 +1136,7 @@ func (h *Handler) MoveDocFolder(w http.ResponseWriter, r *http.Request) {
 	}
 	var req MoveDocFolderRequest
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	if req.Visibility != nil && !validDocVisibility(*req.Visibility) {
@@ -1400,8 +1393,7 @@ func (h *Handler) ReorderDocTree(w http.ResponseWriter, r *http.Request) {
 	}
 	var req ReorderDocTreeRequest
 	r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	if req.Kind != "folder" && req.Kind != "doc" {

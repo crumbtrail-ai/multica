@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -524,8 +523,7 @@ func (h *Handler) AddProjectMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req AddProjectMembersRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	ids, ok := parseProjectMemberIDs(w, req.UserIDs, "user_ids")
