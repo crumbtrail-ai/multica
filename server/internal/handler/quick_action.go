@@ -376,7 +376,7 @@ func baseQuickActionResponse(qa db.QuickAction) QuickActionResponse {
 		Description:  qa.Description,
 		AssigneeType: qa.AssigneeType,
 		AssigneeID:   uuidToString(qa.AssigneeID),
-		Prompt:       qa.Prompt,
+		Prompt:       qa.Body,
 		Visibility:   qa.Visibility,
 		Status:       qa.Status,
 		LastUsedAt:   timestampToPtr(qa.LastUsedAt),
@@ -592,7 +592,7 @@ func (h *Handler) CreateQuickAction(w http.ResponseWriter, r *http.Request) {
 		Description:   description,
 		AssigneeType:  req.AssigneeType,
 		AssigneeID:    assigneeUUID,
-		Prompt:        prompt,
+		Body:          prompt,
 		Visibility:    visibility,
 		CreatedByType: "member",
 		CreatedByID:   parseUUID(userID),
@@ -703,7 +703,7 @@ func (h *Handler) UpdateQuickAction(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		params.Prompt = pgtype.Text{String: prompt, Valid: true}
+		params.Body = pgtype.Text{String: prompt, Valid: true}
 	}
 	if req.Status != nil {
 		if *req.Status != "active" && *req.Status != "archived" {

@@ -1425,6 +1425,7 @@ type IssueLabel struct {
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
 	ResourceType string             `json:"resource_type"`
 	Description  string             `json:"description"`
+	Icon         string             `json:"icon"`
 }
 
 type IssueNotifyCursor struct {
@@ -2195,7 +2196,7 @@ type QuickAction struct {
 	Description   string             `json:"description"`
 	AssigneeType  string             `json:"assignee_type"`
 	AssigneeID    pgtype.UUID        `json:"assignee_id"`
-	Prompt        string             `json:"prompt"`
+	Body          string             `json:"body"`
 	Visibility    string             `json:"visibility"`
 	Status        string             `json:"status"`
 	LastUsedAt    pgtype.Timestamptz `json:"last_used_at"`

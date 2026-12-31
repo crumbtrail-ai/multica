@@ -544,7 +544,7 @@ func TestQuestionAnswerAndQuickActionCommentsAreScanned(t *testing.T) {
 	qaTok := asm("ghp_", "Qa1Wb2Ec3Rd4Tf5Yg6Uh7Ij8Ok9Pl0Mn1Bv2")
 	qaID := e.fx.Insert(t, "quick_action", testutil.Cols{
 		"workspace_id": e.workspaceID, "name": "Deploy", "description": "", "assignee_type": "agent", "assignee_id": agentID,
-		"prompt": "deploy with " + qaTok, "visibility": "public", "created_by_type": "member", "created_by_id": e.ownerID,
+		"body": "deploy with " + qaTok, "visibility": "public", "created_by_type": "member", "created_by_id": e.ownerID,
 	})
 	var qaComment handler.CommentResponse
 	testutil.Call(t, testHandler.RunQuickAction, e.request(e.authorID, http.MethodPost, "/api/issues/"+e.issueID+"/quick-actions/"+qaID+"/run", nil, "id", e.issueID, "quickActionId", qaID)).

@@ -29,7 +29,7 @@ type quickActionTarget struct {
 // downstream. The prompt itself is passed through untouched.
 func buildQuickActionBody(qa db.QuickAction, target quickActionTarget) string {
 	if qa.AssigneeType == "" {
-		return qa.Prompt
+		return qa.Body
 	}
-	return fmt.Sprintf("[@%s](mention://%s/%s)\n\n%s", target.Name, target.MentionType, target.MentionID, qa.Prompt)
+	return fmt.Sprintf("[@%s](mention://%s/%s)\n\n%s", target.Name, target.MentionType, target.MentionID, qa.Body)
 }

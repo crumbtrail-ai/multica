@@ -171,7 +171,7 @@ const createLabel = `-- name: CreateLabel :one
 INSERT INTO issue_label (workspace_id, resource_type, name, description, color)
 SELECT $1, $2, $3, $4, $5
 WHERE EXISTS (SELECT 1 FROM workspace WHERE workspace.id = $1 FOR KEY SHARE)
-RETURNING id, workspace_id, name, color, created_at, updated_at, resource_type, description
+RETURNING id, workspace_id, name, color, created_at, updated_at, resource_type, description, icon
 `
 
 type CreateLabelParams struct {
@@ -201,6 +201,7 @@ func (q *Queries) CreateLabel(ctx context.Context, arg CreateLabelParams) (Issue
 		&i.UpdatedAt,
 		&i.ResourceType,
 		&i.Description,
+		&i.Icon,
 	)
 	return i, err
 }
@@ -393,7 +394,7 @@ func (q *Queries) DetachLabelFromSkill(ctx context.Context, arg DetachLabelFromS
 }
 
 const getLabel = `-- name: GetLabel :one
-SELECT id, workspace_id, name, color, created_at, updated_at, resource_type, description FROM issue_label
+SELECT id, workspace_id, name, color, created_at, updated_at, resource_type, description, icon FROM issue_label
 WHERE id = $1 AND workspace_id = $2
 `
 
@@ -414,12 +415,13 @@ func (q *Queries) GetLabel(ctx context.Context, arg GetLabelParams) (IssueLabel,
 		&i.UpdatedAt,
 		&i.ResourceType,
 		&i.Description,
+		&i.Icon,
 	)
 	return i, err
 }
 
 const listLabels = `-- name: ListLabels :many
-SELECT l.id, l.workspace_id, l.name, l.color, l.created_at, l.updated_at, l.resource_type, l.description,
+SELECT l.id, l.workspace_id, l.name, l.color, l.created_at, l.updated_at, l.resource_type, l.description, l.icon,
     CASE l.resource_type
         -- MUL-8472: issues in private projects the caller cannot see are not counted.
         WHEN 'issue' THEN (SELECT COUNT(*) FROM issue_to_label x WHERE x.label_id = l.id
@@ -453,6 +455,7 @@ type ListLabelsRow struct {
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
 	ResourceType string             `json:"resource_type"`
 	Description  string             `json:"description"`
+	Icon         string             `json:"icon"`
 	UsageCount   int64              `json:"usage_count"`
 }
 
@@ -474,6 +477,7 @@ func (q *Queries) ListLabels(ctx context.Context, arg ListLabelsParams) ([]ListL
 			&i.UpdatedAt,
 			&i.ResourceType,
 			&i.Description,
+			&i.Icon,
 			&i.UsageCount,
 		); err != nil {
 			return nil, err
@@ -487,7 +491,7 @@ func (q *Queries) ListLabels(ctx context.Context, arg ListLabelsParams) ([]ListL
 }
 
 const listLabelsByAgent = `-- name: ListLabelsByAgent :many
-SELECT l.id, l.workspace_id, l.name, l.color, l.created_at, l.updated_at, l.resource_type, l.description
+SELECT l.id, l.workspace_id, l.name, l.color, l.created_at, l.updated_at, l.resource_type, l.description, l.icon
 FROM issue_label l
 JOIN agent_to_label atl ON atl.label_id = l.id
 WHERE atl.agent_id = $1::uuid
@@ -519,6 +523,7 @@ func (q *Queries) ListLabelsByAgent(ctx context.Context, arg ListLabelsByAgentPa
 			&i.UpdatedAt,
 			&i.ResourceType,
 			&i.Description,
+			&i.Icon,
 		); err != nil {
 			return nil, err
 		}
@@ -531,7 +536,7 @@ func (q *Queries) ListLabelsByAgent(ctx context.Context, arg ListLabelsByAgentPa
 }
 
 const listLabelsByIssue = `-- name: ListLabelsByIssue :many
-SELECT l.id, l.workspace_id, l.name, l.color, l.created_at, l.updated_at, l.resource_type, l.description
+SELECT l.id, l.workspace_id, l.name, l.color, l.created_at, l.updated_at, l.resource_type, l.description, l.icon
 FROM issue_label l
 JOIN issue_to_label il ON il.label_id = l.id
 WHERE il.issue_id = $1::uuid
@@ -565,6 +570,7 @@ func (q *Queries) ListLabelsByIssue(ctx context.Context, arg ListLabelsByIssuePa
 			&i.UpdatedAt,
 			&i.ResourceType,
 			&i.Description,
+			&i.Icon,
 		); err != nil {
 			return nil, err
 		}
@@ -577,7 +583,7 @@ func (q *Queries) ListLabelsByIssue(ctx context.Context, arg ListLabelsByIssuePa
 }
 
 const listLabelsBySkill = `-- name: ListLabelsBySkill :many
-SELECT l.id, l.workspace_id, l.name, l.color, l.created_at, l.updated_at, l.resource_type, l.description
+SELECT l.id, l.workspace_id, l.name, l.color, l.created_at, l.updated_at, l.resource_type, l.description, l.icon
 FROM issue_label l
 JOIN skill_to_label stl ON stl.label_id = l.id
 WHERE stl.skill_id = $1::uuid
@@ -609,6 +615,7 @@ func (q *Queries) ListLabelsBySkill(ctx context.Context, arg ListLabelsBySkillPa
 			&i.UpdatedAt,
 			&i.ResourceType,
 			&i.Description,
+			&i.Icon,
 		); err != nil {
 			return nil, err
 		}
@@ -621,7 +628,7 @@ func (q *Queries) ListLabelsBySkill(ctx context.Context, arg ListLabelsBySkillPa
 }
 
 const listLabelsForIssues = `-- name: ListLabelsForIssues :many
-SELECT il.issue_id, l.id, l.workspace_id, l.name, l.color, l.created_at, l.updated_at, l.resource_type, l.description
+SELECT il.issue_id, l.id, l.workspace_id, l.name, l.color, l.created_at, l.updated_at, l.resource_type, l.description, l.icon
 FROM issue_label l
 JOIN issue_to_label il ON il.label_id = l.id
 WHERE il.issue_id = ANY($1::uuid[])
@@ -645,6 +652,7 @@ type ListLabelsForIssuesRow struct {
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
 	ResourceType string             `json:"resource_type"`
 	Description  string             `json:"description"`
+	Icon         string             `json:"icon"`
 }
 
 // Bulk variant: fetch labels for many issues in one round-trip so the issue
@@ -669,6 +677,7 @@ func (q *Queries) ListLabelsForIssues(ctx context.Context, arg ListLabelsForIssu
 			&i.UpdatedAt,
 			&i.ResourceType,
 			&i.Description,
+			&i.Icon,
 		); err != nil {
 			return nil, err
 		}
@@ -681,7 +690,7 @@ func (q *Queries) ListLabelsForIssues(ctx context.Context, arg ListLabelsForIssu
 }
 
 const listLabelsForSkills = `-- name: ListLabelsForSkills :many
-SELECT stl.skill_id, l.id, l.workspace_id, l.name, l.color, l.created_at, l.updated_at, l.resource_type, l.description
+SELECT stl.skill_id, l.id, l.workspace_id, l.name, l.color, l.created_at, l.updated_at, l.resource_type, l.description, l.icon
 FROM issue_label l
 JOIN skill_to_label stl ON stl.label_id = l.id
 WHERE stl.skill_id = ANY($1::uuid[])
@@ -705,6 +714,7 @@ type ListLabelsForSkillsRow struct {
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
 	ResourceType string             `json:"resource_type"`
 	Description  string             `json:"description"`
+	Icon         string             `json:"icon"`
 }
 
 func (q *Queries) ListLabelsForSkills(ctx context.Context, arg ListLabelsForSkillsParams) ([]ListLabelsForSkillsRow, error) {
@@ -726,6 +736,7 @@ func (q *Queries) ListLabelsForSkills(ctx context.Context, arg ListLabelsForSkil
 			&i.UpdatedAt,
 			&i.ResourceType,
 			&i.Description,
+			&i.Icon,
 		); err != nil {
 			return nil, err
 		}
@@ -744,7 +755,7 @@ UPDATE issue_label SET
     color = COALESCE($5, color),
     updated_at = now()
 WHERE id = $1 AND workspace_id = $2
-RETURNING id, workspace_id, name, color, created_at, updated_at, resource_type, description
+RETURNING id, workspace_id, name, color, created_at, updated_at, resource_type, description, icon
 `
 
 type UpdateLabelParams struct {
@@ -773,6 +784,7 @@ func (q *Queries) UpdateLabel(ctx context.Context, arg UpdateLabelParams) (Issue
 		&i.UpdatedAt,
 		&i.ResourceType,
 		&i.Description,
+		&i.Icon,
 	)
 	return i, err
 }

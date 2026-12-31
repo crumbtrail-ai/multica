@@ -25,7 +25,7 @@ func (q *Queries) CountActiveQuickActions(ctx context.Context, workspaceID pgtyp
 
 const createQuickAction = `-- name: CreateQuickAction :one
 INSERT INTO quick_action (
-    workspace_id, name, description, assignee_type, assignee_id, prompt,
+    workspace_id, name, description, assignee_type, assignee_id, body,
     visibility, created_by_type, created_by_id
 ) VALUES (
     $1::uuid,
@@ -38,7 +38,7 @@ INSERT INTO quick_action (
     $8::text,
     $9::uuid
 )
-RETURNING id, workspace_id, name, description, assignee_type, assignee_id, prompt, visibility, status, last_used_at, use_count, created_by_type, created_by_id, created_at, updated_at
+RETURNING id, workspace_id, name, description, assignee_type, assignee_id, body, visibility, status, last_used_at, use_count, created_by_type, created_by_id, created_at, updated_at
 `
 
 type CreateQuickActionParams struct {
@@ -47,7 +47,7 @@ type CreateQuickActionParams struct {
 	Description   string      `json:"description"`
 	AssigneeType  string      `json:"assignee_type"`
 	AssigneeID    pgtype.UUID `json:"assignee_id"`
-	Prompt        string      `json:"prompt"`
+	Body          string      `json:"body"`
 	Visibility    string      `json:"visibility"`
 	CreatedByType string      `json:"created_by_type"`
 	CreatedByID   pgtype.UUID `json:"created_by_id"`
@@ -60,7 +60,7 @@ func (q *Queries) CreateQuickAction(ctx context.Context, arg CreateQuickActionPa
 		arg.Description,
 		arg.AssigneeType,
 		arg.AssigneeID,
-		arg.Prompt,
+		arg.Body,
 		arg.Visibility,
 		arg.CreatedByType,
 		arg.CreatedByID,
@@ -73,7 +73,7 @@ func (q *Queries) CreateQuickAction(ctx context.Context, arg CreateQuickActionPa
 		&i.Description,
 		&i.AssigneeType,
 		&i.AssigneeID,
-		&i.Prompt,
+		&i.Body,
 		&i.Visibility,
 		&i.Status,
 		&i.LastUsedAt,
@@ -122,7 +122,7 @@ func (q *Queries) DeleteQuickAction(ctx context.Context, arg DeleteQuickActionPa
 }
 
 const getQuickAction = `-- name: GetQuickAction :one
-SELECT id, workspace_id, name, description, assignee_type, assignee_id, prompt, visibility, status, last_used_at, use_count, created_by_type, created_by_id, created_at, updated_at FROM quick_action
+SELECT id, workspace_id, name, description, assignee_type, assignee_id, body, visibility, status, last_used_at, use_count, created_by_type, created_by_id, created_at, updated_at FROM quick_action
 WHERE id = $1 AND workspace_id = $2
 `
 
@@ -141,7 +141,7 @@ func (q *Queries) GetQuickAction(ctx context.Context, arg GetQuickActionParams) 
 		&i.Description,
 		&i.AssigneeType,
 		&i.AssigneeID,
-		&i.Prompt,
+		&i.Body,
 		&i.Visibility,
 		&i.Status,
 		&i.LastUsedAt,
@@ -155,7 +155,7 @@ func (q *Queries) GetQuickAction(ctx context.Context, arg GetQuickActionParams) 
 }
 
 const listQuickActions = `-- name: ListQuickActions :many
-SELECT id, workspace_id, name, description, assignee_type, assignee_id, prompt, visibility, status, last_used_at, use_count, created_by_type, created_by_id, created_at, updated_at FROM quick_action
+SELECT id, workspace_id, name, description, assignee_type, assignee_id, body, visibility, status, last_used_at, use_count, created_by_type, created_by_id, created_at, updated_at FROM quick_action
 WHERE workspace_id = $1::uuid
   AND ($2::bool OR status = 'active')
   AND (visibility = 'public' OR created_by_id = $3::uuid)
@@ -192,7 +192,7 @@ func (q *Queries) ListQuickActions(ctx context.Context, arg ListQuickActionsPara
 			&i.Description,
 			&i.AssigneeType,
 			&i.AssigneeID,
-			&i.Prompt,
+			&i.Body,
 			&i.Visibility,
 			&i.Status,
 			&i.LastUsedAt,
@@ -239,12 +239,12 @@ UPDATE quick_action SET
     assignee_type = COALESCE($5, assignee_type),
     assignee_id = CASE WHEN $5::text IS NOT NULL
         THEN $6::uuid ELSE assignee_id END,
-    prompt = COALESCE($7, prompt),
+    body = COALESCE($7, body),
     visibility = COALESCE($8, visibility),
     status = COALESCE($9, status),
     updated_at = now()
 WHERE id = $1 AND workspace_id = $2
-RETURNING id, workspace_id, name, description, assignee_type, assignee_id, prompt, visibility, status, last_used_at, use_count, created_by_type, created_by_id, created_at, updated_at
+RETURNING id, workspace_id, name, description, assignee_type, assignee_id, body, visibility, status, last_used_at, use_count, created_by_type, created_by_id, created_at, updated_at
 `
 
 type UpdateQuickActionParams struct {
@@ -254,7 +254,7 @@ type UpdateQuickActionParams struct {
 	Description  pgtype.Text `json:"description"`
 	AssigneeType pgtype.Text `json:"assignee_type"`
 	AssigneeID   pgtype.UUID `json:"assignee_id"`
-	Prompt       pgtype.Text `json:"prompt"`
+	Body         pgtype.Text `json:"body"`
 	Visibility   pgtype.Text `json:"visibility"`
 	Status       pgtype.Text `json:"status"`
 }
@@ -270,7 +270,7 @@ func (q *Queries) UpdateQuickAction(ctx context.Context, arg UpdateQuickActionPa
 		arg.Description,
 		arg.AssigneeType,
 		arg.AssigneeID,
-		arg.Prompt,
+		arg.Body,
 		arg.Visibility,
 		arg.Status,
 	)
@@ -282,7 +282,7 @@ func (q *Queries) UpdateQuickAction(ctx context.Context, arg UpdateQuickActionPa
 		&i.Description,
 		&i.AssigneeType,
 		&i.AssigneeID,
-		&i.Prompt,
+		&i.Body,
 		&i.Visibility,
 		&i.Status,
 		&i.LastUsedAt,
