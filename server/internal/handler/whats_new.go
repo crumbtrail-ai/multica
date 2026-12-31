@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"regexp"
@@ -27,8 +26,7 @@ func (h *Handler) MarkWhatsNewSeen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req markWhatsNewSeenRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	if !whatsNewVersionPattern.MatchString(req.Version) {

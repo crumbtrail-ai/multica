@@ -509,8 +509,7 @@ func (h *Handler) EditDoc(w http.ResponseWriter, r *http.Request) {
 	}
 	var req EditDocRequest
 	r.Body = http.MaxBytesReader(w, r.Body, docBodyMaxBytes)
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	if len(req.Edits) == 0 || len(req.Edits) > docEditsMax {

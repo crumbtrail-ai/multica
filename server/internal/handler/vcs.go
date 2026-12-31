@@ -6,7 +6,6 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -238,8 +237,7 @@ func (h *Handler) ConnectVCS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req connectVCSRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	provider, ok := vcs.For(req.Provider)

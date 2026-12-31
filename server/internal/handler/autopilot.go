@@ -97,19 +97,19 @@ type AutopilotResponse struct {
 	// AssigneeType is "agent" or "squad". Path A from MUL-2429: when set
 	// to "squad", AssigneeID points at squad(id) rather than agent(id) and
 	// dispatch resolves to squad.leader_id at run time.
-	AssigneeType       string  `json:"assignee_type"`
-	AssigneeID         string  `json:"assignee_id"`
-	Status             string  `json:"status"`
-	PauseReason        *string `json:"pause_reason"`
+	AssigneeType        string          `json:"assignee_type"`
+	AssigneeID          string          `json:"assignee_id"`
+	Status              string          `json:"status"`
+	PauseReason         *string         `json:"pause_reason"`
 	ExecutionMode       string          `json:"execution_mode"`
 	TargetChatSessionID *string         `json:"target_chat_session_id,omitempty"`
 	QuietHours          json.RawMessage `json:"quiet_hours"`
 	IssueTitleTemplate  *string         `json:"issue_title_template"`
-	CreatedByType      string  `json:"created_by_type"`
-	CreatedByID        string  `json:"created_by_id"`
-	LastRunAt          *string `json:"last_run_at"`
-	CreatedAt          string  `json:"created_at"`
-	UpdatedAt          string  `json:"updated_at"`
+	CreatedByType       string          `json:"created_by_type"`
+	CreatedByID         string          `json:"created_by_id"`
+	LastRunAt           *string         `json:"last_run_at"`
+	CreatedAt           string          `json:"created_at"`
+	UpdatedAt           string          `json:"updated_at"`
 
 	// List-endpoint-only derived fields (absent on the detail/create/update
 	// responses and on older servers — clients must treat them as optional).
@@ -265,25 +265,25 @@ func autopilotToResponse(a db.Autopilot, subscribers []db.AutopilotSubscriber) A
 		}
 	}
 	return AutopilotResponse{
-		ID:                 uuidToString(a.ID),
-		WorkspaceID:        uuidToString(a.WorkspaceID),
-		Title:              a.Title,
-		Description:        textToPtr(a.Description),
-		ProjectID:          uuidToPtr(a.ProjectID),
-		AssigneeType:       assigneeType,
-		AssigneeID:         uuidToString(a.AssigneeID),
-		Status:             a.Status,
-		PauseReason:        textToPtr(a.PauseReason),
+		ID:                  uuidToString(a.ID),
+		WorkspaceID:         uuidToString(a.WorkspaceID),
+		Title:               a.Title,
+		Description:         textToPtr(a.Description),
+		ProjectID:           uuidToPtr(a.ProjectID),
+		AssigneeType:        assigneeType,
+		AssigneeID:          uuidToString(a.AssigneeID),
+		Status:              a.Status,
+		PauseReason:         textToPtr(a.PauseReason),
 		ExecutionMode:       a.ExecutionMode,
 		TargetChatSessionID: uuidToPtr(a.TargetChatSessionID),
 		QuietHours:          a.QuietHours,
 		IssueTitleTemplate:  textToPtr(a.IssueTitleTemplate),
-		CreatedByType:      a.CreatedByType,
-		CreatedByID:        uuidToString(a.CreatedByID),
-		LastRunAt:          timestampToPtr(a.LastRunAt),
-		CreatedAt:          timestampToString(a.CreatedAt),
-		UpdatedAt:          timestampToString(a.UpdatedAt),
-		Subscribers:        subResp,
+		CreatedByType:       a.CreatedByType,
+		CreatedByID:         uuidToString(a.CreatedByID),
+		LastRunAt:           timestampToPtr(a.LastRunAt),
+		CreatedAt:           timestampToString(a.CreatedAt),
+		UpdatedAt:           timestampToString(a.UpdatedAt),
+		Subscribers:         subResp,
 	}
 }
 
@@ -437,8 +437,8 @@ type CreateAutopilotRequest struct {
 	ProjectID   *string `json:"project_id"`
 	// AssigneeType is optional and defaults to "agent" — preserves backward
 	// compatibility with desktop clients shipped before MUL-2429.
-	AssigneeType       *string           `json:"assignee_type"`
-	AssigneeID         string            `json:"assignee_id"`
+	AssigneeType        *string                    `json:"assignee_type"`
+	AssigneeID          string                     `json:"assignee_id"`
 	ExecutionMode       string                     `json:"execution_mode"`
 	TargetChatSessionID *string                    `json:"target_chat_session_id,omitempty"`
 	QuietHours          *service.CheckinQuietHours `json:"quiet_hours,omitempty"`
@@ -921,8 +921,7 @@ func (h *Handler) requireAutopilotAccessManagement(w http.ResponseWriter, r *htt
 
 func (h *Handler) CreateAutopilot(w http.ResponseWriter, r *http.Request) {
 	var req CreateAutopilotRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	if strings.TrimSpace(req.Title) == "" {
@@ -1774,8 +1773,7 @@ func (h *Handler) AddAutopilotCollaborator(w http.ResponseWriter, r *http.Reques
 	}
 
 	var req AutopilotCollaboratorRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	if req.UserID == "" {
@@ -1909,8 +1907,7 @@ func (h *Handler) CreateAutopilotTrigger(w http.ResponseWriter, r *http.Request)
 	userID := uuidToString(publisherID)
 
 	var req CreateAutopilotTriggerRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	if req.Kind == "" {
@@ -2263,8 +2260,7 @@ func (h *Handler) UpdateAutopilotTrigger(w http.ResponseWriter, r *http.Request)
 	}
 
 	var req UpdateAutopilotTriggerRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 
@@ -2620,8 +2616,7 @@ func (h *Handler) SetAutopilotTriggerSigningSecret(w http.ResponseWriter, r *htt
 	}
 
 	var req SetSigningSecretRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	secret := strings.TrimSpace(req.SigningSecret)

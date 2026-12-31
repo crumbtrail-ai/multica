@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -201,8 +200,7 @@ func (h *Handler) PreviewStorageCleanup(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var req StorageCleanupPreviewRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	if len(req.OlderThanDays) == 0 || len(req.OlderThanDays) > storageCleanupMaxAges ||
@@ -354,8 +352,7 @@ func (h *Handler) RunStorageCleanup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req StorageCleanupRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	previewID, ok := parseUUIDOrBadRequest(w, strings.TrimPrefix(req.PreviewID, storageCleanupUnusedPrefix), "preview_id")

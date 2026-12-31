@@ -191,8 +191,7 @@ func (h *Handler) GetLabel(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) CreateLabel(w http.ResponseWriter, r *http.Request) {
 	var req CreateLabelRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	name, err := validateLabelName(req.Name)
@@ -242,8 +241,7 @@ func (h *Handler) UpdateLabel(w http.ResponseWriter, r *http.Request) {
 	workspaceID := h.resolveWorkspaceID(r)
 
 	var req UpdateLabelRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	userID, ok := requireUserID(w, r)
@@ -426,8 +424,7 @@ func (h *Handler) AttachLabel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req AttachLabelRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	if req.LabelID == "" {

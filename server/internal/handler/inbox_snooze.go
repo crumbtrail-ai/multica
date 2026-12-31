@@ -421,8 +421,7 @@ func (h *Handler) UnsnoozeInboxItem(w http.ResponseWriter, r *http.Request) {
 	}
 	var req unsnoozeInboxRequest
 	if r.ContentLength != 0 {
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid request body")
+		if !decodeBody(w, r, &req) {
 			return
 		}
 	}
@@ -495,8 +494,7 @@ func (h *Handler) UnsnoozeInboxIssue(w http.ResponseWriter, r *http.Request) {
 	}
 	var req unsnoozeInboxRequest
 	if r.ContentLength != 0 {
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid request body")
+		if !decodeBody(w, r, &req) {
 			return
 		}
 	}

@@ -141,8 +141,7 @@ func (h *Handler) PutIssueViewPreference(w http.ResponseWriter, r *http.Request)
 	}
 	var req PutIssueViewPreferenceRequest
 	r.Body = http.MaxBytesReader(w, r.Body, issueViewBodyMaxBytes)
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	rawScopeID := ""

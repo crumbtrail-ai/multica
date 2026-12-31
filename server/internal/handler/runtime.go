@@ -1203,8 +1203,7 @@ func (h *Handler) RevokeRuntimeWorkspaceAccess(w http.ResponseWriter, r *http.Re
 	}
 
 	var req revokeRuntimeWorkspaceAccessRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	sharedWithIDs, ok := parseRuntimeSharedWith(w, req.SharedWith)
@@ -1753,8 +1752,7 @@ func (h *Handler) UnbindAgentsAndDeleteRuntime(w http.ResponseWriter, r *http.Re
 	}
 
 	var req unbindAgentsAndDeleteRuntimeRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	expected, ok := parseExpectedActiveAgentIDs(req.ExpectedActiveAgentIDs)

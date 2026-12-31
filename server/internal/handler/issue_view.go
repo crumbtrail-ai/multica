@@ -159,8 +159,7 @@ func (h *Handler) CreateIssueView(w http.ResponseWriter, r *http.Request) {
 
 	var req CreateIssueViewRequest
 	r.Body = http.MaxBytesReader(w, r.Body, issueViewBodyMaxBytes)
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	if l := len([]rune(req.Name)); l < 1 || l > issueViewNameMaxLen {
@@ -410,8 +409,7 @@ func (h *Handler) UpdateIssueView(w http.ResponseWriter, r *http.Request) {
 
 	var req UpdateIssueViewRequest
 	r.Body = http.MaxBytesReader(w, r.Body, issueViewBodyMaxBytes)
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+	if !decodeBody(w, r, &req) {
 		return
 	}
 	if req.ExpectedRevision <= 0 {
