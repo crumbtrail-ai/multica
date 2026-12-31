@@ -28,8 +28,7 @@ func registerActivityListeners(bus *events.Bus, queries *db.Queries) {
 		if !ok {
 			return
 		}
-		// HTTP creates carry IssueResponse; autopilot creates carry IssueToMapResolved.
-		issue, ok := extractIssueFields(payload["issue"])
+		issue, ok := payload["issue"].(handler.IssueResponse)
 		if !ok {
 			return
 		}
